@@ -100,3 +100,41 @@ Truy cập tại **`/admin`** (yêu cầu tài khoản có quyền `role: 'admin
 
 ## 🔗 LINK REPOSITORY NỘP BÀI TẬP:
 👉 **[https://github.com/TrNguyeen-et/LTW_Lab1](https://github.com/TrNguyeen-et/LTW_Lab1)**
+
+---
+
+## Backend ASP.NET Core + EF Core
+
+Backend nằm trong thư mục `backend/`, dùng ASP.NET Core Web API, Entity Framework Core 10 và SQLite. Connection string nằm tại `backend/appsettings.json`; database `devblog.db` được tạo cục bộ và không đưa lên Git. API cho bài viết, danh mục, người dùng và bình luận hỗ trợ GET/POST/PUT/DELETE. Frontend gọi API bằng Axios tại `src/services/api.js`; luồng bài viết và bình luận đã kết nối backend. Nếu database chưa có bài viết, ứng dụng nạp dữ liệu blog mẫu vào API lần đầu.
+
+### Khởi chạy lần đầu
+
+Mở terminal ở thư mục gốc dự án:
+
+```powershell
+cd backend
+dotnet restore
+dotnet tool install --global dotnet-ef --version 10.0.0
+dotnet ef database update
+dotnet run
+```
+
+API chạy tại `http://localhost:5030`; OpenAPI JSON ở `/openapi/v1.json`. Mở terminal thứ hai ở thư mục gốc để chạy frontend:
+
+```powershell
+npm install
+npm run dev
+```
+
+### Migration
+
+Migration đầu tiên nằm trong `backend/Migrations/`. Khi thay đổi model, chạy từ thư mục gốc:
+
+```powershell
+dotnet ef migrations add TenMigration --project backend/backend.csproj --startup-project backend/backend.csproj
+dotnet ef database update --project backend/backend.csproj --startup-project backend/backend.csproj
+```
+
+Có thể đổi URL backend bằng biến môi trường frontend `VITE_API_URL` (ví dụ `http://localhost:5030/api`). CORS hiện cho phép Vite tại cổng 3000.
+
+> Đây vẫn là project học tập: các endpoint quản trị chưa có xác thực/ủy quyền thực sự. Không triển khai ra Internet trước khi bổ sung đăng nhập token, policy phân quyền, xác thực mật khẩu bằng thuật toán phù hợp và kiểm tra dữ liệu đầu vào.

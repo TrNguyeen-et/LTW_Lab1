@@ -11,6 +11,11 @@ node_modules
 dist
 dist-ssr
 *.local
+backend/*.db
+backend/bin/
+backend/obj/
+.dotnet-home/
+.tools/
 
 # Editor directories and files
 .vscode/*

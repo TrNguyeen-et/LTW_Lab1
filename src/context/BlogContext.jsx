@@ -1,7 +1,24 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { initialPosts, blogCategories, initialUsers } from '../data/blogData';
+import { postsApi, commentsApi } from '../services/api';
+
+const toApiPost = post => ({
+  ...post,
+  publishedDate: new Date(post.publishedDate || Date.now()).toISOString(),
+  authorName: post.author?.name || post.authorName || '',
+  authorAvatar: post.author?.avatar || post.authorAvatar || '',
+  authorRole: post.author?.role || post.authorRole || '',
+  comments: (post.comments || []).map(c => ({ ...c, id: Number(c.id) || 0, date: c.date ? new Date(c.date).toISOString() : new Date().toISOString() }))
+});
+const fromApiPost = post => ({
+  ...post,
+  publishedDate: typeof post.publishedDate === 'string' ? post.publishedDate.slice(0, 10) : post.publishedDate,
+  author: { name: post.authorName, avatar: post.authorAvatar, role: post.authorRole },
+  comments: (post.comments || []).map(c => ({ ...c, userId: c.userId, date: typeof c.date === 'string' ? c.date.replace('T', ' ').slice(0, 16) : c.date }))
+});
 
 const BlogContext = createContext();
+let postsBootstrapPromise;
 
 export function BlogProvider({ children }) {
   // 1. Quản lý Posts với LocalStorage persistence
@@ -9,6 +26,19 @@ export function BlogProvider({ children }) {
     const saved = localStorage.getItem('devblog_posts');
     return saved ? JSON.parse(saved) : initialPosts;
   });
+
+  useEffect(() => {
+    let active = true;
+    postsBootstrapPromise ||= postsApi.getAll().then(async rows => {
+      if (rows.length) return rows;
+      return Promise.all(initialPosts.map(post => postsApi.create(toApiPost(post))));
+    });
+    postsBootstrapPromise.then(rows => {
+      if (!active) return;
+      setPosts(rows.map(fromApiPost));
+    }).catch(error => console.error('Không kết nối được API bài viết:', error));
+    return () => { active = false; };
+  }, []);
 
   // 2. Quản lý Categories
   const [categories, setCategories] = useState(() => {
@@ -97,6 +127,14 @@ export function BlogProvider({ children }) {
       content: commentText
     };
 
+    commentsApi.create(postId, { userId: currentUser.id, author: newComment.author, avatar: newComment.avatar, content: newComment.content })
+      .then(comment => setPosts(prev => prev.map(p => p.id === postId ? {
+        ...p,
+        comments: (p.comments || []).map(c => c.id === newComment.id
+          ? { ...comment, date: comment.date?.replace('T', ' ').slice(0, 16) }
+          : c)
+      } : p)))
+      .catch(error => console.error('Không lưu được bình luận:', error));
     setPosts(prev =>
       prev.map(p => {
         if (p.id === postId) {
@@ -112,6 +150,7 @@ export function BlogProvider({ children }) {
   };
 
   const deleteComment = (postId, commentId) => {
+    commentsApi.remove(postId, commentId).catch(error => console.error('Không xóa được bình luận:', error));
     setPosts(prev =>
       prev.map(p => {
         if (p.id === postId) {
@@ -185,21 +224,28 @@ export function BlogProvider({ children }) {
       likes: 0,
       comments: []
     };
-    setPosts(prev => [newPost, ...prev]);
+    postsApi.create(toApiPost(newPost)).then(saved => setPosts(prev => [fromApiPost(saved), ...prev]))
+      .catch(error => console.error('Không tạo được bài viết:', error));
     return newPost;
   };
 
   const editPost = (postId, updatedData) => {
+    const current = posts.find(p => p.id === postId);
+    if (current) postsApi.update(postId, toApiPost({ ...current, ...updatedData })).catch(error => console.error('Không cập nhật được bài viết:', error));
     setPosts(prev =>
       prev.map(p => (p.id === postId ? { ...p, ...updatedData } : p))
     );
   };
 
   const deletePost = (postId) => {
+    postsApi.remove(postId).catch(error => console.error('Không xóa được bài viết:', error));
     setPosts(prev => prev.filter(p => p.id !== postId));
   };
 
   const togglePostVisibility = (postId) => {
+    const current = posts.find(p => p.id === postId);
+    if (current) postsApi.update(postId, toApiPost({ ...current, status: current.status === 'published' ? 'hidden' : 'published' }))
+      .catch(error => console.error('Không cập nhật được trạng thái bài viết:', error));
     setPosts(prev =>
       prev.map(p => {
         if (p.id === postId) {
