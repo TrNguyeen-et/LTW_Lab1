@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 backend/*.db
+backend/*.db-*
 backend/bin/
 backend/obj/
 .dotnet-home/

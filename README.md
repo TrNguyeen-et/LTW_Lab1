@@ -1,11 +1,15 @@
 # BÁO CÁO ĐỀ TÀI: XÂY DỰNG WEBSITE DẠNG BLOG (DEVBLOG)
 > **Môn học:** Lập trình Web (LTW - 2026)  
 > **Quy mô nhóm:** 2 - 3 sinh viên  
-> **Kiến trúc:** Frontend Single Page Application (ReactJS 18 + Vite 6 + React Router v6)
+> **Kiến trúc:** ReactJS 18 + Vite 6 + React Router v6 (Frontend), ASP.NET Core Web API + EF Core 10 (Backend)
 
 ---
 
-## 🧭 CÁC LUỒNG NGHIỆP VỤ CỐT LÕI (CORE BUSINESS FLOWS)
+## BTH1 — GIAI ĐOẠN FRONTEND
+
+Phần này là sản phẩm BTH1: xây dựng giao diện blog bằng React, định tuyến phía client, dữ liệu mẫu và các luồng nghiệp vụ ban đầu.
+
+### 🧭 Các luồng nghiệp vụ cốt lõi
 
 Dự án được xây dựng và kết nối chuẩn hóa theo đúng các luồng nghiệp vụ thực tế của một nền tảng Blog:
 
@@ -98,43 +102,59 @@ Truy cập tại **`/admin`** (yêu cầu tài khoản có quyền `role: 'admin
 
 ---
 
-## 🔗 LINK REPOSITORY NỘP BÀI TẬP:
+## 🔗 Link repository BTH1:
 👉 **[https://github.com/TrNguyeen-et/LTW_Lab1](https://github.com/TrNguyeen-et/LTW_Lab1)**
 
 ---
 
-## Backend ASP.NET Core + EF Core
+## BTH2 — GIAI ĐOẠN BACKEND API & DATABASE
 
-Backend nằm trong thư mục `backend/`, dùng ASP.NET Core Web API, Entity Framework Core 10 và SQLite. Connection string nằm tại `backend/appsettings.json`; database `devblog.db` được tạo cục bộ và không đưa lên Git. API cho bài viết, danh mục, người dùng và bình luận hỗ trợ GET/POST/PUT/DELETE. Frontend gọi API bằng Axios tại `src/services/api.js`; luồng bài viết và bình luận đã kết nối backend. Nếu database chưa có bài viết, ứng dụng nạp dữ liệu blog mẫu vào API lần đầu.
+Đây là giai đoạn tiếp nối BTH1: bổ sung backend ASP.NET Core Web API, kết nối cơ sở dữ liệu bằng Entity Framework Core, tạo migration và cho frontend gửi request bằng Axios.
 
-### Khởi chạy lần đầu
+### Nội dung đã thực hiện
 
-Mở terminal ở thư mục gốc dự án:
+- Tạo project Web API trong `backend/`, dùng ASP.NET Core và EF Core 10.
+- Khai báo các entity và `BlogDbContext` cho bài viết, danh mục, người dùng và bình luận.
+- Dùng SQLite để đơn giản hóa việc chạy tại máy cá nhân. Connection string nằm trong `backend/appsettings.json`; file database `devblog.db` được tạo cục bộ và không commit.
+- Tạo migration `InitialCreate` trong `backend/Migrations/` và áp dụng để tạo schema database.
+- Tạo các endpoint CRUD bằng controller:
+
+| Tài nguyên | Endpoint | Phương thức |
+|---|---|---|
+| Bài viết | `/api/posts` và `/api/posts/{id}` | GET, POST, PUT, DELETE |
+| Danh mục | `/api/categories` và `/api/categories/{id}` | GET, POST, PUT, DELETE |
+| Tài khoản | `/api/users` và `/api/users/{id}` | GET, POST, PUT, DELETE |
+| Bình luận | `/api/posts/{postId}/comments` và `/api/posts/{postId}/comments/{id}` | GET, POST, PUT, DELETE |
+
+- Khai báo Axios client và các hàm gọi CRUD trong `src/services/api.js`. Luồng bài viết và bình luận đang dùng backend; giao diện quản lý danh mục và tài khoản vẫn còn dùng dữ liệu cục bộ.
+- Cấu hình CORS cho Vite tại cổng 3000. API chạy tại `http://localhost:5030`; OpenAPI JSON ở `/openapi/v1.json`.
+
+### Khởi chạy dự án
+
+Terminal 1 — backend, chạy từ thư mục gốc:
 
 ```powershell
-cd backend
-dotnet restore
-dotnet tool install --global dotnet-ef --version 10.0.0
-dotnet ef database update
-dotnet run
+dotnet run --project backend/backend.csproj
 ```
 
-API chạy tại `http://localhost:5030`; OpenAPI JSON ở `/openapi/v1.json`. Mở terminal thứ hai ở thư mục gốc để chạy frontend:
+Terminal 2 — frontend, chạy từ thư mục gốc:
 
 ```powershell
 npm install
 npm run dev
 ```
 
-### Migration
+Mở `http://localhost:3000` sau khi cả hai tiến trình đã khởi động. Lần đầu chạy, cập nhật schema database trước bằng `dotnet ef database update --project backend/backend.csproj --startup-project backend/backend.csproj`.
 
-Migration đầu tiên nằm trong `backend/Migrations/`. Khi thay đổi model, chạy từ thư mục gốc:
+### Tạo và áp dụng migration mới
+
+Khi thay đổi entity hoặc cấu hình model, chạy từ thư mục gốc:
 
 ```powershell
 dotnet ef migrations add TenMigration --project backend/backend.csproj --startup-project backend/backend.csproj
 dotnet ef database update --project backend/backend.csproj --startup-project backend/backend.csproj
 ```
 
-Có thể đổi URL backend bằng biến môi trường frontend `VITE_API_URL` (ví dụ `http://localhost:5030/api`). CORS hiện cho phép Vite tại cổng 3000.
+Có thể đổi URL backend bằng biến môi trường frontend `VITE_API_URL` (ví dụ `http://localhost:5030/api`).
 
-> Đây vẫn là project học tập: các endpoint quản trị chưa có xác thực/ủy quyền thực sự. Không triển khai ra Internet trước khi bổ sung đăng nhập token, policy phân quyền, xác thực mật khẩu bằng thuật toán phù hợp và kiểm tra dữ liệu đầu vào.
+> **Phạm vi hiện tại:** Đây là bản học tập BTH2. Các endpoint quản trị chưa có xác thực/ủy quyền backend; màn hình danh mục và tài khoản chưa được chuyển sang lưu dữ liệu API. Cần hoàn thiện các phần này trước khi xem như backend production-ready.
