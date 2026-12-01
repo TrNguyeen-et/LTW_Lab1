@@ -7,11 +7,27 @@ export default function Login() {
   const [email, setEmail] = useState('admin@devblog.com');
   const [password, setPassword] = useState('123456');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const result = login(email, password);
+    setError('');
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      setError('Email không đúng định dạng!');
+      return;
+    }
+    if (!password || password.length < 6) {
+      setError('Mật khẩu phải có ít nhất 6 ký tự!');
+      return;
+    }
+
+    setLoading(true);
+    const result = await login(email, password);
+    setLoading(false);
+
     if (result.success) {
       if (result.user.role === 'admin') {
         navigate('/admin');

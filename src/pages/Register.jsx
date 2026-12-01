@@ -16,15 +16,30 @@ export default function Register() {
     confirmPassword: ''
   });
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
+    setError('');
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email.trim())) {
+      setError('Email không đúng định dạng!');
+      return;
+    }
+    if (!formData.password || formData.password.length < 6) {
+      setError('Mật khẩu phải có ít nhất 6 ký tự!');
+      return;
+    }
     if (formData.password !== formData.confirmPassword) {
       setError('Mật khẩu và xác nhận mật khẩu không trùng khớp!');
       return;
     }
 
-    const result = register(formData);
+    setLoading(true);
+    const result = await register(formData);
+    setLoading(false);
+
     if (result.success) {
       navigate('/profile');
     } else {

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useBlog } from '../context/BlogContext';
 
 export default function UserProfile() {
-  const { currentUser, updateUserProfile } = useBlog();
+  const { currentUser, updateUserProfile, changePassword } = useBlog();
 
   const [formData, setFormData] = useState({
     name: currentUser?.name || '',
@@ -37,14 +37,23 @@ export default function UserProfile() {
     setTimeout(() => setProfileMsg(''), 4000);
   };
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
+    if (passwordData.newPassword.length < 6) {
+      setPasswordMsg('❌ Mật khẩu mới phải có ít nhất 6 ký tự!');
+      return;
+    }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       setPasswordMsg('❌ Mật khẩu mới và xác nhận mật khẩu không trùng khớp!');
       return;
     }
-    setPasswordMsg('✅ Đổi mật khẩu thành công!');
-    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    const res = await changePassword(passwordData.currentPassword, passwordData.newPassword);
+    if (res.success) {
+      setPasswordMsg('✅ ' + res.message);
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } else {
+      setPasswordMsg('❌ ' + res.message);
+    }
     setTimeout(() => setPasswordMsg(''), 4000);
   };
 
