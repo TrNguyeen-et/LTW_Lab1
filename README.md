@@ -126,7 +126,7 @@ Truy cập tại **`/admin`** (yêu cầu tài khoản có quyền `role: 'admin
 | Tài khoản | `/api/users` và `/api/users/{id}` | GET, POST, PUT, DELETE |
 | Bình luận | `/api/posts/{postId}/comments` và `/api/posts/{postId}/comments/{id}` | GET, POST, PUT, DELETE |
 
-- Khai báo Axios client và các hàm gọi CRUD trong `src/services/api.js`. Luồng bài viết và bình luận đang dùng backend; giao diện quản lý danh mục và tài khoản vẫn còn dùng dữ liệu cục bộ.
+- Khai báo Axios client và các hàm gọi CRUD trong `src/services/api.js`. Toàn bộ luồng bài viết, bình luận, danh mục và người dùng đã kết nối và đồng bộ với backend qua `src/context/BlogContext.jsx`.
 - Cấu hình CORS cho Vite tại cổng 3000. API chạy tại `http://localhost:5030`; OpenAPI JSON ở `/openapi/v1.json`.
 
 ### Khởi chạy dự án
@@ -157,4 +157,47 @@ dotnet ef database update --project backend/backend.csproj --startup-project bac
 
 Có thể đổi URL backend bằng biến môi trường frontend `VITE_API_URL` (ví dụ `http://localhost:5030/api`).
 
-> **Phạm vi hiện tại:** Đây là bản học tập BTH2. Các endpoint quản trị chưa có xác thực/ủy quyền backend; màn hình danh mục và tài khoản chưa được chuyển sang lưu dữ liệu API. Cần hoàn thiện các phần này trước khi xem như backend production-ready.
+> **Phạm vi hiện tại:** Đây là bản học tập kết hợp BTH1 + BTH2 + BTH3 dùng SQLite cục bộ và xác thực qua SHA256 + React Context/`localStorage` (chưa dùng JWT/cookie bảo mật production).
+
+---
+
+## BTH3 — KẾT HỢP BTH1 & BTH2: LUỒNG ĐĂNG KÝ, ĐĂNG NHẬP HOÀN CHỈNH
+
+Kết hợp giao diện React (BTH1) và Backend ASP.NET Core + EF Core + SQLite (BTH2) để xây dựng luồng xác thực người dùng hoàn chỉnh từ Frontend đến Database:
+
+### Những phần đã bổ sung trong BTH3
+
+1. **Backend Auth API (`backend/Controllers/AuthController.cs`):**
+   - `POST /api/auth/register`:
+     - **Validate dữ liệu đầu vào:** kiểm tra định dạng Email (`[EmailAddress]`), Password bắt buộc và tối thiểu 6 ký tự (`[MinLength(6)]`), kiểm tra trùng Email trong DB (`409 Conflict` nếu đã tồn tại).
+     - **Lưu vào DB:** băm mật khẩu bằng SHA256 và lưu bản ghi `AppUser` mới vào SQLite thông qua `BlogDbContext`.
+   - `POST /api/auth/login`:
+     - **Validate & Query DB:** kiểm tra Email/Password hợp lệ, truy vấn bảng `Users` trong SQLite theo email và đối chiếu `PasswordHash`.
+     - Trả về `401 Unauthorized` nếu sai thông tin, hoặc `200 OK` kèm thông tin user công khai (ẩn `PasswordHash`) nếu đăng nhập thành công.
+   - `PUT /api/auth/change-password`:
+     - Kiểm tra mật khẩu hiện tại trong DB và cập nhật `PasswordHash` mới.
+
+2. **Frontend Axios + Validate + Context & `localStorage`:**
+   - **Axios Auth Service (`src/services/api.js`):** bổ sung `authApi` gồm `register`, `login`, `changePassword`.
+   - **Validate phía Client (`src/pages/Register.jsx`, `src/pages/Login.jsx`, `src/pages/UserProfile.jsx`):** kiểm tra định dạng email, độ dài mật khẩu ($\ge$ 6 ký tự), xác nhận mật khẩu trùng khớp và hiển thị thông báo lỗi/thành công trả về từ server.
+   - **Quản lý phiên đăng nhập (`src/context/BlogContext.jsx`):**
+     - `register()` và `login()` gọi API bất đồng bộ tới backend; khi thành công sẽ lưu thông tin user vào **React Context (`currentUser`)** và **`localStorage` (`devblog_current_user`)**.
+     - Khi tải lại trang (F5), `BlogContext` tự khôi phục phiên đăng nhập từ `localStorage` để giữ trạng thái người dùng trên Navbar, trang `/profile`, chức năng bình luận và trang `/admin`.
+     - `logout()` xóa `currentUser` khỏi Context và `localStorage`.
+
+3. **Đồng bộ đầy đủ Categories & Users qua API (`src/context/BlogContext.jsx`):**
+   - Bổ sung đồng bộ `categoriesApi` và `usersApi` (GET, POST, PUT, DELETE) với backend SQLite bên cạnh `postsApi` và `commentsApi`.
+
+### Bảng API Xác thực (BTH3)
+
+| Chức năng | Endpoint | Phương thức | Mô tả |
+|---|---|---|---|
+| Đăng ký | `/api/auth/register` | `POST` | Validate email/password, kiểm tra trùng email, lưu user vào DB |
+| Đăng nhập | `/api/auth/login` | `POST` | Query DB theo email, kiểm tra mật khẩu, trả về user |
+| Đổi mật khẩu | `/api/auth/change-password` | `PUT` | Xác thực mật khẩu cũ và cập nhật mật khẩu mới trong DB |
+
+### Cách kiểm thử nhanh BTH3
+
+1. Khởi chạy cả Backend (`http://localhost:5030`) và Frontend (`http://localhost:3000`).
+2. Vào **`/register`**, nhập Email + Mật khẩu ($\ge$ 6 ký tự) và các thông tin cá nhân $\rightarrow$ Nhấn Đăng ký $\rightarrow$ User mới được lưu vào `devblog.db` và tự động đăng nhập.
+3. Nhấn **Đăng xuất** trên Navbar, vào **`/login`**, thử nhập sai mật khẩu (báo lỗi `401`), sau đó nhập đúng Email + Mật khẩu vừa đăng ký $\rightarrow$ Đăng nhập thành công, F5 trang vẫn giữ phiên đăng nhập nhờ `Context` + `localStorage`.
